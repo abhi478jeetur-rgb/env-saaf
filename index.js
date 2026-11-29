@@ -95,6 +95,28 @@ const TYPE_EXAMPLES = {
 
 const KNOWN_TYPES = new Set(Object.keys(TYPE_EXAMPLES));
 
+// Issue #546: `integer` is the standard JSON Schema name for whole numbers;
+// normalize it to `int` everywhere a type name is read.
+const TYPE_ALIASES = Object.freeze({ integer: 'int' });
+const SUGGESTABLE_TYPES = [...KNOWN_TYPES, ...Object.keys(TYPE_ALIASES)];
+
+function normalizeType(type) {
+  return typeof type === 'string' && Object.prototype.hasOwnProperty.call(TYPE_ALIASES, type)
+    ? TYPE_ALIASES[type]
+    : type;
+}
+
+function suggestType(type) {
+  if (typeof type !== 'string') return null;
+  const match = nearMissKey(type, SUGGESTABLE_TYPES);
+  return match ? normalizeType(match) : null;
+}
+
+function unknownTypeError(key, type) {
+  const hint = suggestType(type);
+  return `${key}: unknown type "${type}"${hint ? ` (did you mean "${hint}"?)` : ''}`;
+}
+
 // Types whose coerced value is always a string. String-only options
 // (`pattern`, `minLength`, `maxLength`) are rejected up front on any other
 // type so they cannot sit silently ignored as dead config (issue #211).
@@ -378,10 +400,11 @@ function validateSchemaRules(schema, warn, patterns = new Map(), prefix = '', an
     if (rule.deprecated !== undefined && typeof rule.deprecated !== 'boolean' && typeof rule.deprecated !== 'string') {
       errors.push(`${key}: "deprecated" must be a boolean or a string`);
     }
-    if (rule.type !== undefined && !KNOWN_TYPES.has(rule.type)) {
-      errors.push(`${key}: unknown type "${rule.type}"`);
+    const normalizedType = normalizeType(rule.type);
+    if (rule.type !== undefined && !KNOWN_TYPES.has(normalizedType)) {
+      errors.push(unknownTypeError(key, rule.type));
     }
-    const effectiveType = rule.type === undefined ? 'string' : rule.type;
+    const effectiveType = rule.type === undefined ? 'string' : normalizedType;
     if (KNOWN_TYPES.has(effectiveType) && !STRING_TYPES.has(effectiveType)) {
       for (const opt of ['pattern', 'minLength', 'maxLength']) {
         if (rule[opt] !== undefined) {
@@ -536,8 +559,9 @@ function validateSchemaRules(schema, warn, patterns = new Map(), prefix = '', an
     // Date object, so no choice (Date or string) can ever be equal to it.
     // Non-finite numbers (Infinity, NaN) are left alone: toJsonSchema() drops
     // them from the generated `enum` on purpose, so they stay valid here.
+    const normalizedOf = normalizeType(rule.of);
     if (Array.isArray(rule.choices) && rule.choices.length > 0) {
-      const choiceType = effectiveType === 'array' ? (rule.of || 'string') : effectiveType;
+      const choiceType = effectiveType === 'array' ? (normalizedOf || 'string') : effectiveType;
       let choicesValid = true;
       if (choiceType === 'date') {
         choicesValid = false;
@@ -564,7 +588,7 @@ function validateSchemaRules(schema, warn, patterns = new Map(), prefix = '', an
       // Issue #519: reject a schema default that violates its own `choices` up front,
       // using the same coercion and comparison validateEnv applies at runtime.
       const itemTypeOk = effectiveType !== 'array' || rule.of === undefined
-        || (typeof rule.of === 'string' && KNOWN_TYPES.has(rule.of) && rule.of !== 'array');
+        || (typeof rule.of === 'string' && KNOWN_TYPES.has(normalizedOf) && normalizedOf !== 'array');
       const separatorOk = rule.separator === undefined
         || (typeof rule.separator === 'string' && rule.separator.length > 0);
       if (choicesValid && rule.default !== undefined && KNOWN_TYPES.has(effectiveType) && itemTypeOk && separatorOk) {
@@ -577,12 +601,12 @@ function validateSchemaRules(schema, warn, patterns = new Map(), prefix = '', an
           errors.push(`${key}: "default" cannot be null for type '${effectiveType}'`);
         } else {
           try {
-            const val = coerce(key, rule.default, effectiveType, rule.trim !== false, rule.protocols, sensitive, rule.of, rule.separator, rule.skipEmpty === true);
+            const val = coerce(key, rule.default, effectiveType, rule.trim !== false, rule.protocols, sensitive, normalizedOf, rule.separator, rule.skipEmpty === true);
             const choices = normalizedChoices(key, rule);
             const isArray = Array.isArray(val);
             const badIndex = isArray ? val.findIndex(item => !choices.includes(item)) : -1;
             if (isArray ? badIndex !== -1 : !choices.includes(val)) {
-              const jsonChoices = effectiveType === 'json' || (effectiveType === 'array' && rule.of === 'json');
+              const jsonChoices = effectiveType === 'json' || (effectiveType === 'array' && normalizedOf === 'json');
               const expected = (jsonChoices ? rule.choices.map(formatJsonChoice) : rule.choices).join(', ');
               const actual = isArray ? val[badIndex] : val;
               let received;
@@ -667,7 +691,7 @@ function validateSchemaRules(schema, warn, patterns = new Map(), prefix = '', an
         }
       }
     }
-    if (rule.of !== undefined && (typeof rule.of !== 'string' || !KNOWN_TYPES.has(rule.of) || rule.of === 'array')) {
+    if (rule.of !== undefined && (typeof rule.of !== 'string' || !KNOWN_TYPES.has(normalizedOf) || normalizedOf === 'array')) {
       errors.push(`${key}: "of" must be a valid item type (e.g. 'string', 'number', 'url')`);
     }
     if (rule.separator !== undefined && (typeof rule.separator !== 'string' || rule.separator.length === 0)) {
@@ -869,6 +893,7 @@ function cronProblem(value) {
 }
 
 function coerce(key, raw, type, trim = true, protocols, sensitive = false, of = 'string', separator = ',', skipEmpty = false) {
+  type = normalizeType(type);
   // trim: false (issue #84) keeps the raw value exactly as provided — for
   // values where the whitespace IS the value (a password with a significant
   // trailing space). The default stays true: stray spaces from pasted
@@ -1248,7 +1273,7 @@ function coerce(key, raw, type, trim = true, protocols, sensitive = false, of = 
         // the items that remain.
         parts = parts.filter((part) => typeof part === 'string' ? (trim ? part.trim() : part) !== '' : part !== undefined && part !== null);
       }
-      const itemType = of || 'string';
+      const itemType = normalizeType(of) || 'string';
       return parts.map((part, i) => {
         const itemKey = `${key}[${i}]`;
         const itemVal = typeof part === 'string' ? (trim ? part.trim() : part) : part;
@@ -1263,7 +1288,7 @@ function coerce(key, raw, type, trim = true, protocols, sensitive = false, of = 
         return coerce(itemKey, part, itemType, trim, protocols, sensitive);
       });
     }
-    default: throw new Error(`${key}: unknown type "${type}"`);
+    default: throw new Error(unknownTypeError(key, type));
   }
 }
 
@@ -1276,6 +1301,7 @@ function safeString(v) {
 // (issue #210). Unlike `coerce()`, this never converts a wrong JS type such as
 // turning `42` into `'42'` for `type: 'string'` or `'5'` into `5` for `type: 'int'`.
 function verifyTransformedType(key, val, type, protocols, sensitive, of) {
+  type = normalizeType(type);
   const rawStr = safeString(val);
   const shown = sensitive ? maskValue(rawStr) : rawStr;
   switch (type) {
@@ -1329,7 +1355,7 @@ function verifyTransformedType(key, val, type, protocols, sensitive, of) {
       if (!Array.isArray(val)) {
         throw new Error(`${key}: expected an array (e.g. ${TYPE_EXAMPLES.array}), got "${shown}"`);
       }
-      const itemType = of || 'string';
+      const itemType = normalizeType(of) || 'string';
       for (let i = 0; i < val.length; i++) {
         verifyTransformedType(`${key}[${i}]`, val[i], itemType, protocols, sensitive);
       }
@@ -1512,9 +1538,9 @@ function validateEnvCore(schema, env, options, valueSources) {
     presentSources.set(key, valueSource());
     const sensitive = rule.sensitive === true;
     const shown = sensitive ? maskValue(raw) : raw;
-    const type = rule.type || 'string';
+    const type = normalizeType(rule.type) || 'string';
     try {
-      const val = coerce(key, raw, type, rule.trim !== false, rule.protocols, sensitive, rule.of, rule.separator, rule.skipEmpty === true);
+      const val = coerce(key, raw, type, rule.trim !== false, rule.protocols, sensitive, normalizeType(rule.of), rule.separator, rule.skipEmpty === true);
       // min/max: allowed range for numeric values and duration-array items.
       // Runs right after coercion, before choices/pattern/transform; the
       // error names the allowed range. min alone or max alone both work.
@@ -3127,7 +3153,8 @@ function urlPlaceholder(protocols, hostname = 'example.com') {
 
 function arrayPlaceholder(rule) {
   const separator = rule.separator || ',';
-  if (rule.of === 'duration' && (rule.min !== undefined || rule.max !== undefined)) {
+  const itemType = normalizeType(rule.of) || 'string';
+  if (itemType === 'duration' && (rule.min !== undefined || rule.max !== undefined)) {
     const bounded = durationArrayPlaceholder(rule, separator);
     if (bounded !== undefined) return bounded;
   }
@@ -3137,13 +3164,13 @@ function arrayPlaceholder(rule) {
     // Issue #320: use allowed choices so the generated example validates.
     // A choice containing the separator cannot be represented in a delimited
     // value, so prefer ones that can. Dedupe keeps `unique: true` examples valid.
-    const strings = rule.choices.map(choice => String(exampleNumber(choice, rule.of)));
+    const strings = rule.choices.map(choice => String(exampleNumber(choice, itemType)));
     const usable = [...new Set(strings.filter(s => !s.includes(separator)))];
     examples = usable.length ? usable : [...new Set(strings)];
-  } else if (rule.of === 'url') {
+  } else if (itemType === 'url') {
     examples = ['a', 'b', 'c'].map(host => urlPlaceholder(rule.protocols, `${host}.example`));
   } else {
-    examples = ARRAY_ITEM_EXAMPLES[rule.of || 'string'] || ARRAY_ITEM_EXAMPLES.string;
+    examples = ARRAY_ITEM_EXAMPLES[itemType] || ARRAY_ITEM_EXAMPLES.string;
   }
   // Without choices, keep the old three-example placeholder. With choices,
   // suggest each allowed item once and only cycle when minItems needs more.
@@ -3286,7 +3313,7 @@ function formatDuration(ms) {
  * so a generated .env.example passes `check` out of the box — except `file`,
  * whose './config.json' path the user must create. */
 function scalarPlaceholder(rule, stringGrowth) {
-  const type = rule.type === undefined ? 'string' : rule.type;
+  const type = rule.type === undefined ? 'string' : normalizeType(rule.type);
   const placeholder = type === 'port' ? '3000' : type === 'url' ? urlPlaceholder(rule.protocols)
     : type === 'ipv4' ? '192.168.0.1' : type === 'ipv6' ? '::1' : type === 'semver' ? '1.0.0'
     : type === 'date' ? '2026-01-31' : type === 'duration' ? '15m' : type === 'host' ? 'localhost'
@@ -3521,7 +3548,7 @@ function patternPlaceholder(rule, stringGrowth) {
   const body = source instanceof RegExp ? source.source : source;
   let value = synthesizePattern(body);
   if (value == null) return null;
-  const type = rule.type === undefined ? 'string' : rule.type;
+  const type = rule.type === undefined ? 'string' : normalizeType(rule.type);
   const originalLength = value.length;
   if (STRING_TYPES.has(type) && (rule.minLength !== undefined || rule.maxLength !== undefined)) {
     const { minLength, maxLength } = rule;
@@ -3585,14 +3612,16 @@ function generateExample(schema) {
     // Issue #450: `generateExample` does not validate the schema first, so
     // a non-array `choices` must not crash the comment builder — only an
     // actual array is listed.
-    let comment = `# type: ${rule.type || 'string'}${rule.required ? ', required' : ''}${Array.isArray(rule.choices) && rule.choices.length ? ', one of: ' + rule.choices.join('|') : ''}`;
+    const ruleType = normalizeType(rule.type) || 'string';
+    const itemType = normalizeType(rule.of) || 'string';
+    let comment = `# type: ${ruleType}${rule.required ? ', required' : ''}${Array.isArray(rule.choices) && rule.choices.length ? ', one of: ' + rule.choices.join('|') : ''}`;
     // Issue #343: the rule's own text leads the comment a reader sees.
     if (typeof rule.description === 'string' && rule.description.trim() !== '') {
       comment = `# ${rule.description.trim()}; ${comment.slice(2)}`;
     }
     // Issue #223: name the item type on array rules, so the generated file
     // documents what each comma-separated item must look like.
-    if (rule.type === 'array') comment += `, items: ${rule.of || 'string'}`;
+    if (ruleType === 'array') comment += `, items: ${itemType}`;
     if (typeof rule.pattern === 'string' || rule.pattern instanceof RegExp) comment += `, pattern: ${rule.pattern}`;
     if (Array.isArray(rule.aliases) && rule.aliases.length) {
       comment += `; also accepts ${rule.aliases.join(', ')} (deprecated)`;
@@ -3647,6 +3676,7 @@ function generateExample(schema) {
 }
 
 function jsonSchemaForScalar(type, protocols) {
+  type = normalizeType(type);
   switch (type) {
     case 'int': return { type: 'integer' };
     case 'bigint': return { type: 'string', pattern: '^-?[0-9]+$' };
@@ -3731,7 +3761,7 @@ function jsonSchemaDefault(key, rule, type) {
       if (part === undefined || part === null || (trim && typeof part === 'string' ? part.trim() : part) === '') {
         throw new TypeError('empty array item');
       }
-      const value = convert(part, rule.of ?? 'string');
+      const value = convert(part, normalizeType(rule.of) ?? 'string');
       if (value === undefined) throw new TypeError('unsupported array item');
       return value;
     });
@@ -3775,10 +3805,10 @@ function jsonSchemaForRule(key, rule, required) {
     if (nestedRequired.length) property.required = nestedRequired;
     return property;
   }
-  const type = rule.type ?? 'string';
+  const type = normalizeType(rule.type) ?? 'string';
   let property;
   if (type === 'array') {
-    const itemType = rule.of ?? 'string';
+    const itemType = normalizeType(rule.of) ?? 'string';
     const items = jsonSchemaForScalar(itemType, rule.protocols);
     if (itemType === 'duration') {
       if (rule.min !== undefined) items.minimum = Math.max(0, numericBound('schema', rule, rule.min));

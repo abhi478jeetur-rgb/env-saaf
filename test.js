@@ -8396,12 +8396,12 @@ assert.deepStrictEqual(scanCode("const env = process.env; env['DB.PORT']; env[`M
     []
   );
 
-  // Schema errors are structured too.
+  // Schema errors are structured too (including unknown-type hints).
   assert.throws(() => validateEnv({ PORT: { type: 'emial' } }, {}), e =>
     e instanceof EnvSaafError
-    && e.errors[0] === 'PORT: unknown type "emial"'
+    && e.errors[0] === 'PORT: unknown type "emial" (did you mean "email"?)'
     && e.details[0].key === 'PORT'
-    && e.details[0].message === 'unknown type "emial"');
+    && e.details[0].message === 'unknown type "emial" (did you mean "email"?)');
 
   // Errors not tied to a key keep the full message with an empty key — the
   // colon inside "validateEnv accepts: ..." must not be treated as a separator.
@@ -10342,6 +10342,96 @@ const pathsStringTest = (async () => {
     TAGS: { type: 'array', choices: ['a', 'b'], default: ['b', 'a'] },
     RAW_JSON: { type: 'json', choices: [null, 'ok', 1], default: null },
   }));
+}
+
+// Issue #546: `integer` alias for `int` + unknown-type near-miss suggestions.
+{
+  const intSchema = {
+    X: { type: 'int', required: true },
+    BOUNDED: { type: 'int', min: 1, max: 10, default: 5 },
+    PICK: { type: 'int', choices: [1, 2, 3], default: '2' },
+    LIST: { type: 'array', of: 'int', default: [1, 2] },
+  };
+  const integerSchema = {
+    X: { type: 'integer', required: true },
+    BOUNDED: { type: 'integer', min: 1, max: 10, default: 5 },
+    PICK: { type: 'integer', choices: [1, 2, 3], default: '2' },
+    LIST: { type: 'array', of: 'integer', default: [1, 2] },
+  };
+
+  assert.doesNotThrow(() => validateSchema(integerSchema));
+  assert.deepStrictEqual(
+    validateEnv(integerSchema, { X: '42', LIST: '7,8,9' }),
+    { X: 42, BOUNDED: 5, PICK: 2, LIST: [7, 8, 9] },
+  );
+
+  // Same rejection rules as `int`: floats, scientific notation, out-of-range, bad choices, bad transforms.
+  for (const bad of ['1.0', '3.5', '1e3', '0x10', 'abc']) {
+    assert.throws(
+      () => validateEnv({ X: { type: 'integer' } }, { X: bad }),
+      err => err instanceof EnvSaafError && err.errors[0].includes('expected an integer'),
+    );
+  }
+  assert.throws(
+    () => validateEnv({ X: { type: 'integer', min: 1, max: 5 } }, { X: '9' }),
+    err => err instanceof EnvSaafError && err.errors[0].includes('1–5'),
+  );
+  assert.throws(
+    () => validateEnv({ X: { type: 'integer', choices: [1, 2] } }, { X: '3' }),
+    err => err instanceof EnvSaafError && err.errors[0].includes('expected one of'),
+  );
+  assert.throws(
+    () => validateSchema({ X: { type: 'integer', choices: ['1', '2'] } }),
+    err => err instanceof EnvSaafError && err.errors[0].includes("can never match type 'int'"),
+  );
+  assert.throws(
+    () => validateEnv({ X: { type: 'integer', transform: () => 1.5 } }, { X: '2' }),
+    err => err instanceof EnvSaafError && err.errors[0].includes('expected an integer'),
+  );
+  assert.throws(
+    () => validateSchema({ X: { type: 'integer', minLength: 2 } }),
+    err => err instanceof EnvSaafError && err.errors[0].includes("cannot be used with type 'int'"),
+  );
+
+  // generateExample and toJsonSchema treat `integer` identically to `int`.
+  assert.strictEqual(generateExample(integerSchema), generateExample(intSchema));
+  assert.strictEqual(
+    generateExample({ N: { type: 'integer', min: 100, max: 200 }, IDS: { type: 'array', of: 'integer' } }),
+    generateExample({ N: { type: 'int', min: 100, max: 200 }, IDS: { type: 'array', of: 'int' } }),
+  );
+  assert.deepStrictEqual(toJsonSchema(integerSchema), toJsonSchema(intSchema));
+  assert.deepStrictEqual(
+    toJsonSchema({ N: { type: 'integer', min: 1, max: 5 }, IDS: { type: 'array', of: 'integer' } }),
+    toJsonSchema({ N: { type: 'int', min: 1, max: 5 }, IDS: { type: 'array', of: 'int' } }),
+  );
+
+  // Unknown-type error suggests the closest known type when one is close...
+  for (const [typo, expected] of [
+    ['strng', 'string'],
+    ['emial', 'email'],
+    ['bolean', 'boolean'],
+    ['integre', 'int'],
+    ['intger', 'int'],
+    ['INT', 'int'],
+    ['INTEGER', 'int'],
+  ]) {
+    assert.throws(
+      () => validateSchema({ X: { type: typo } }),
+      err => err instanceof EnvSaafError
+        && err.errors[0] === `X: unknown type "${typo}" (did you mean "${expected}"?)`,
+      `expected suggestion "${expected}" for typo "${typo}"`,
+    );
+  }
+  // ...and stays silent for unrelated or far-off typos.
+  for (const far of ['foobar', 'xyzzy', 'unknown', 'ip']) {
+    assert.throws(
+      () => validateSchema({ X: { type: far } }),
+      err => err instanceof EnvSaafError
+        && err.errors[0] === `X: unknown type "${far}"`
+        && !err.errors[0].includes('did you mean'),
+      `expected no suggestion for far-off type "${far}"`,
+    );
+  }
 }
 
 Promise.all([pathsStringTest, watchModeTest, watchModeErrorPathTest, watchModeEsmSchemaTest, loadEnvAsyncTest, layeredInterpolationTest, formatErrorThrowingHookTest, loadEnvSourceErrorsTest, conflictsWithTest, interpolationOperatorsTest, crossFieldRulesTest])

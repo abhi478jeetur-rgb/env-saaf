@@ -396,4 +396,17 @@ validateEnv({ PORT: { type: 'port' } }, {}, { rules: [123] });
 validateEnv({ PORT: { type: 'port' } }, {}, { rules: () => 42 });
 // @ts-expect-error rule hook cannot return a boolean instead of an error message
 validateEnv({ PORT: { type: 'port' } }, {}, { rules: () => false });
-void [crossSessionTtl, crossUpper, crossCollectedErrors, crossCollectedTtl, crossLoaded, crossLoadedAsync];
+// Issue #546: `integer` alias infers `number` for scalar and `number[]` for `array` `of`.
+const intAliasEnv = validateEnv({
+  RETRIES: { type: 'integer', required: true },
+  WORKERS: { type: 'integer' },
+  BUCKET_IDS: { type: 'array', of: 'integer', required: true },
+});
+const retries: number = intAliasEnv.RETRIES;
+const workers: number | undefined = intAliasEnv.WORKERS;
+const bucketIds: number[] = intAliasEnv.BUCKET_IDS;
+// @ts-expect-error — RETRIES is number, not string
+const badRetries: string = intAliasEnv.RETRIES;
+// @ts-expect-error — BUCKET_IDS is number[], not string[]
+const badBucketIds: string[] = intAliasEnv.BUCKET_IDS;
+void [crossSessionTtl, crossUpper, crossCollectedErrors, crossCollectedTtl, crossLoaded, crossLoadedAsync, retries, workers, bucketIds, badRetries, badBucketIds];
