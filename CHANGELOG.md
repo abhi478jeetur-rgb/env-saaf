@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: `print` quotes scalar text values that start with a literal apostrophe so re-parsing preserves the apostrophe and the following assignments.
+
 - Fixed: `check --schema <file>` (and the other `--schema` commands) report a schema that cannot be loaded as one `env-saaf: cannot load schema <path>: <reason>` line, exit 2, without Node's multi-line `Require stack:` block; the JSON `error` string is the same single line (fixes #578).
 - Fixed: `validateSchema` rejects numeric, boolean and bigint defaults for `date` rules, naming the key before environment validation. Date objects and date strings remain supported (fixes #577).
 - Added: `check` reports a template placeholder left in the values file it validates (`API_KEY=your_value_here`, `changeme`, `https://example.com`, `user@example.com`) as `PLACEHOLDER in .env: KEY` and exits 1, naming the key and never echoing the value; `--json` adds a `placeholders` list of the keys when there are any. It reuses the placeholder wording of the template secret check and the samples `generateExample` writes, runs wherever `check` validates values (`--schema` or an inline schema), and skips the template file itself and values listed in a rule's `choices` (fixes #579).

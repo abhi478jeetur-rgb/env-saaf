@@ -703,6 +703,26 @@ try {
     assert.deepStrictEqual(validateEnv(schema, parseEnvFile(textOut.stdout)), expected);
   }
 
+  // A literal leading apostrophe must not open a quoted dotenv value.
+  {
+    const dir = mkProject({
+      '.env': "WRAPPED=\"'hello'\"\nLEADING=\"'hello\"\nPLAIN=don't\n",
+      'env.schema.js': `module.exports = {
+        WRAPPED: { type: 'string' },
+        LEADING: { type: 'string' },
+        PLAIN: { type: 'string' },
+      };\n`,
+    });
+    const out = run(['print', dir, '--schema', 'env.schema.js'], dir);
+    assert.strictEqual(out.status, 0, out.stderr);
+    assert.match(out.stdout, /^PLAIN=don't$/m);
+    assert.deepStrictEqual(parseEnvFile(out.stdout), {
+      WRAPPED: "'hello'",
+      LEADING: "'hello",
+      PLAIN: "don't",
+    });
+  }
+
   // --- print quotes array items that contain the separator, so text output round-trips (#468)
   {
     const dir = mkProject({

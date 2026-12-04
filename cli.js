@@ -1074,7 +1074,7 @@ function formatPrintValue(value) {
 // newlines become \n, so the output stays one line per key. JSON values keep
 // their JSON syntax — it already round-trips — and are never quoted.
 function quotePrintValue(shown) {
-  if (!/[\n\r"]|^\s|\s$| #|^#/.test(shown)) return shown;
+  if (!/[\n\r"]|^['#\s]|\s$| #/.test(shown)) return shown;
   return '"' + shown.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
     .replace(/\n/g, '\\n').replace(/\r/g, '\\r') + '"';
 }
