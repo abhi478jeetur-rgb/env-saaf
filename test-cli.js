@@ -723,6 +723,19 @@ try {
     assert.deepStrictEqual(validateEnv(schema, parseEnvFile(textOut.stdout)), expected);
   }
 
+  // A tab before a hash also starts a dotenv comment outside quotes.
+  {
+    const dir = mkProject({
+      '.env': 'NOTES="with\t#tag",alpha,omega\n',
+      'env.schema.js': "module.exports = { NOTES: { type: 'array' } };\n",
+    });
+    const schema = require(path.join(dir, 'env.schema.js'));
+    const out = run(['print', dir, '--schema', 'env.schema.js'], dir);
+    assert.strictEqual(out.status, 0, out.stderr);
+    assert.deepStrictEqual(validateEnv(schema, parseEnvFile(out.stdout)).NOTES,
+      ['with\t#tag', 'alpha', 'omega']);
+  }
+
   // --- unknown command prints usage and exits 2 -------------------------------
   {
     const dir = mkProject({});

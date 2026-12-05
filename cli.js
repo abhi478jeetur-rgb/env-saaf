@@ -1086,7 +1086,7 @@ function quotePrintValue(shown) {
 // quote and the same \n / \r escapes quotePrintValue uses, so the printed
 // line round-trips through parseEnvFile + validateEnv.
 function quoteArrayItem(shown, separator) {
-  if (!shown.includes(separator) && !/[\n\r"]|^#| #|^\s|\s$/.test(shown)) return shown;
+  if (!shown.includes(separator) && !/[\n\r"]|^#|\s#|^\s|\s$/.test(shown)) return shown;
   return '"' + shown.replace(/\\/g, '\\\\').replace(/"/g, '""')
     .replace(/\n/g, '\\n').replace(/\r/g, '\\r') + '"';
 }
