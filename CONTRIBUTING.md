@@ -15,8 +15,11 @@ Thanks for stopping by! env-saaf is a small, zero-dependency package, and contri
 ```bash
 git clone https://github.com/abhi478jeetur-rgb/env-saaf.git
 cd env-saaf
-npm test        # runs the full test file, no install step needed
+npm ci
+npm test
 ```
+
+`npm ci` installs the development dependency, TypeScript, from the lockfile. The published package still has no runtime dependencies. `npm test` runs the JavaScript suites and the TypeScript checks.
 
 ## Picking something to work on
 
@@ -28,7 +31,7 @@ npm test        # runs the full test file, no install step needed
 
 1. Fork the repo and create a branch: `git checkout -b fix/short-name`
 2. Make your change in `index.js` (and `cli.js` / `index.d.ts` if they are affected).
-3. Add or update tests in `test.js`.
+3. Add or update the relevant tests: `test.js` for library behaviour, `test-cli.js` for CLI behaviour, or `test-types.ts` for TypeScript types.
 4. Add a line about your change under `## Unreleased` in `CHANGELOG.md`.
 5. Run `npm test` and make sure it passes.
 6. Open a Pull Request and fill in the template. Link the issue it fixes (`Fixes #123`).
