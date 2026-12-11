@@ -1,6 +1,6 @@
 # Validate a Fastify app at startup
 
-From the repository root, use Node.js 18 or newer to install and run the example.
+From the repository root, use Node.js 20 or newer (required by Fastify 5) to install and run the example.
 
 ```sh
 cd examples/fastify
