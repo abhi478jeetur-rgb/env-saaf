@@ -39,7 +39,7 @@ const env = validateEnv({
 // Missing/invalid vars throw ONE error listing ALL problems
 ```
 
-`validateEnv` खाली string (`''`) को unset variable जैसा ही मानता है: बिना `default` वाली optional key result से हटा दी जाती है, `required` key missing के रूप में fail होती है (`missing required variable`), और `default` वाली key उसकी जगह उस default का इस्तेमाल करती है। यह [असल `.env` file load करना](#loading-a-real-env-file) वाले `${VAR:-fallback}` से मेल खाता है, जो खाली expansion को भी unset मानता है। सिर्फ़ `''` ही unset गिना जाता है — सिर्फ़ whitespace वाला input जैसे `'   '` दिया हुआ माना जाता है (default रूप से `string` के लिए trim होकर `''` हो जाता है, या `trim: false` के साथ जैसा है वैसा रहता है)।
+`validateEnv` खाली string (`''`) को unset variable जैसा ही मानता है: बिना `default` वाली optional key result से हटा दी जाती है, `required` key missing के रूप में fail होती है (`missing required variable`), और `default` वाली key उसकी जगह उस default का इस्तेमाल करती है। यह [असल `.env` file load करना](#असल-env-file-load-करना) वाले `${VAR:-fallback}` से मेल खाता है, जो खाली expansion को भी unset मानता है। सिर्फ़ `''` ही unset गिना जाता है — सिर्फ़ whitespace वाला input जैसे `'   '` दिया हुआ माना जाता है (default रूप से `string` के लिए trim होकर `''` हो जाता है, या `trim: false` के साथ जैसा है वैसा रहता है)।
 
 ### प्रकार संदर्भ
 
@@ -744,7 +744,7 @@ console.log(maskSecrets(process.env)); // values masked: sk***56
 | **Error aggregation** | सारे errors एक ही pass में इकट्ठा करता है (`EnvSaafError`, या `throwOnError: false` के साथ `{ env, errors }`) | सारे errors एक ही pass में इकट्ठा करता है (default या custom `reporter` को दिए जाते हैं) | Default रूप से पहले error पर रुकता है; सभी इकट्ठा करने के लिए `{ abortEarly: false }` पास करें | सारे issues एक ही pass में इकट्ठा करता है (`parse` से `ZodError`, या `safeParse` से `{ success, error }`) |
 | **TypeScript inference** | `index.d.ts` के साथ आता है; inline / `as const` schemas से flat object types infer करता है (`json`, `unknown` के रूप में infer होता है, `choices` widened रहता है) | TypeScript में लिखा गया; validator return types infer करता है, `choices` के लिए literal unions समेत | Types के साथ आता है, लेकिन schemas से static TS types infer नहीं करता (interfaces अलग से define करें या codegen इस्तेमाल करें) | TypeScript-first static inference (`z.infer<typeof schema>`), nested objects, unions, literals, और transforms पर |
 
-हालाँकि तुलना कोई migration path नहीं है — `dotenv`, `dotenv-safe` और `envalid` से concrete before/after steps के लिए नीचे [env-saaf पर migrate करना](#migrating-to-env-saaf) देखें।
+हालाँकि तुलना कोई migration path नहीं है — `dotenv`, `dotenv-safe` और `envalid` से concrete before/after steps के लिए नीचे [env-saaf पर migrate करना](#env-saaf-पर-migrate-करना) देखें।
 
 ### जब `env-saaf` एक अच्छा fit है
 

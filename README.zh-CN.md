@@ -39,7 +39,7 @@ const env = validateEnv({
 // Missing/invalid vars throw ONE error listing ALL problems
 ```
 
-`validateEnv` 将空字符串（`''`）与未设置的变量同等对待：没有 `default` 的可选键会从结果中省略，`required` 键会以缺失为由报错（`missing required variable`），而带有 `default` 的键则改用该默认值。这与[加载真正的 `.env` 文件](#loading-a-real-env-file)一节中的 `${VAR:-fallback}` 行为一致，后者同样把展开为空的值视为未设置。只有 `''` 算作未设置——仅含空白字符的输入（如 `'   '`）会被视为已提供（对于 `string` 类型，默认会修剪成 `''`；使用 `trim: false` 时则保持原样）。
+`validateEnv` 将空字符串（`''`）与未设置的变量同等对待：没有 `default` 的可选键会从结果中省略，`required` 键会以缺失为由报错（`missing required variable`），而带有 `default` 的键则改用该默认值。这与[加载真正的 `.env` 文件](#加载真正的-env-文件)一节中的 `${VAR:-fallback}` 行为一致，后者同样把展开为空的值视为未设置。只有 `''` 算作未设置——仅含空白字符的输入（如 `'   '`）会被视为已提供（对于 `string` 类型，默认会修剪成 `''`；使用 `trim: false` 时则保持原样）。
 
 ### 类型参考
 
@@ -743,7 +743,7 @@ console.log(maskSecrets(process.env)); // values masked: sk***56
 | **错误聚合** | 一次收集所有错误（`EnvSaafError`，或使用 `throwOnError: false` 时的 `{ env, errors }`） | 一次收集所有错误（传给默认或自定义的 `reporter`） | 默认在第一个错误处停止；传入 `{ abortEarly: false }` 可收集全部 | 一次收集所有问题（通过 `parse` 得到 `ZodError`，或通过 `safeParse` 得到 `{ success, error }`） |
 | **TypeScript 推断** | 附带 `index.d.ts`；从内联 / `as const` schema 推断扁平对象类型（`json` 推断为 `unknown`，`choices` 保持拓宽类型） | 用 TypeScript 编写；推断校验器的返回类型，包括 `choices` 的字面量联合 | 附带类型，但不从 schema 推断静态 TS 类型（需单独定义接口或使用代码生成） | TypeScript 优先的静态推断（`z.infer<typeof schema>`），涵盖嵌套对象、联合、字面量和 transform |
 
-不过，对比并不是迁移路径——从 `dotenv`、`dotenv-safe` 和 `envalid` 迁移的具体前后步骤，见下文[迁移到 env-saaf](#migrating-to-env-saaf)。
+不过，对比并不是迁移路径——从 `dotenv`、`dotenv-safe` 和 `envalid` 迁移的具体前后步骤，见下文[迁移到 env-saaf](#迁移到-env-saaf)。
 
 ### env-saaf 适合的场景
 

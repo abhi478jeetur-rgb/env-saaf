@@ -39,7 +39,7 @@ const env = validateEnv({
 // Missing/invalid vars throw ONE error listing ALL problems
 ```
 
-`validateEnv` trata una cadena vacía (`''`) igual que una variable no definida: una clave opcional sin `default` se omite del resultado, una clave `required` falla como ausente (`missing required variable`), y una clave con `default` usa ese valor por defecto. Esto coincide con `${VAR:-fallback}` en [Cargar un archivo `.env` real](#loading-a-real-env-file), que también trata una expansión vacía como no definida. Solo `''` cuenta como no definida: una entrada de solo espacios, como `'   '`, se trata como proporcionada (recortada a `''` para `string` por defecto, o conservada tal cual con `trim: false`).
+`validateEnv` trata una cadena vacía (`''`) igual que una variable no definida: una clave opcional sin `default` se omite del resultado, una clave `required` falla como ausente (`missing required variable`), y una clave con `default` usa ese valor por defecto. Esto coincide con `${VAR:-fallback}` en [Cargar un archivo `.env` real](#cargar-un-archivo-env-real), que también trata una expansión vacía como no definida. Solo `''` cuenta como no definida: una entrada de solo espacios, como `'   '`, se trata como proporcionada (recortada a `''` para `string` por defecto, o conservada tal cual con `trim: false`).
 
 ### Referencia de tipos
 
@@ -763,7 +763,7 @@ Un valor vacío se queda vacío: `maskValue('')` devuelve `''`, así que un secr
 | **Agregación de errores** | Recoge todos los errores en una pasada (`EnvSaafError`, o `{ env, errors }` con `throwOnError: false`) | Recoge todos los errores en una pasada (pasados al `reporter` por defecto o a uno personalizado) | Se detiene en el primer error por defecto; pasa `{ abortEarly: false }` para recogerlos todos | Recoge todos los problemas en una pasada (`ZodError` mediante `parse`, o `{ success, error }` mediante `safeParse`) |
 | **Inferencia de TypeScript** | Incluye `index.d.ts`; infiere tipos de objeto planos a partir de esquemas en línea / `as const` (`json` se infiere como `unknown`, `choices` se queda ampliado) | Escrito en TypeScript; infiere los tipos de retorno de los validadores, incluidas uniones literales para `choices` | Incluye tipos, pero no infiere tipos estáticos de TS a partir de los esquemas (define las interfaces aparte o usa generación de código) | Inferencia estática ante todo en TypeScript (`z.infer<typeof schema>`) a través de objetos anidados, uniones, literales y transformaciones |
 
-Sin embargo, una comparación no es una ruta de migración: consulta [Migrar a env-saaf](#migrating-to-env-saaf) más abajo para ver los pasos concretos de antes/después desde `dotenv`, `dotenv-safe` y `envalid`.
+Sin embargo, una comparación no es una ruta de migración: consulta [Migrar a env-saaf](#migrar-a-env-saaf) más abajo para ver los pasos concretos de antes/después desde `dotenv`, `dotenv-safe` y `envalid`.
 
 ### Cuándo encaja bien `env-saaf`
 
