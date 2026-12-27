@@ -4,11 +4,11 @@
 
 ## Run with a valid config
 
-From the repository root:
+From the repository root, run the example in a subshell. Unsetting the three variables there ensures the example file supplies their values, even if your shell already exports them.
 
 ```sh
 cd examples/docker
-docker compose --env-file .env.example up --build --exit-code-from app
+(unset PORT APP_DEBUG API_URL; docker compose --env-file .env.example up --build --exit-code-from app)
 ```
 
 The container validates the environment and prints:
@@ -22,7 +22,7 @@ Started env-saaf-compose: port=3000 (number), debug=false (boolean), logLevel=in
 Pass `.env.bad.example` (which sets an invalid `PORT`, `APP_DEBUG`, and `API_URL`):
 
 ```sh
-docker compose --env-file .env.bad.example up --exit-code-from app
+(unset PORT APP_DEBUG API_URL; docker compose --env-file .env.bad.example up --build --exit-code-from app)
 ```
 
 `validateEnv` reports every problem at once on stderr and exits with code `1` before the app does any work:
@@ -45,5 +45,5 @@ docker compose down
 `validateEnv` reads the final `process.env` inside the running container:
 
 - **Dockerfile `ENV`**: Baked into the image at build time (such as `ENV LOG_LEVEL=info` here) and always present in `process.env` unless overridden at runtime. Use it only for safe non-secret defaults, never credentials.
-- **`--env-file`**: With `docker run --env-file .env <image>`, Docker injects every key from the file directly into the container's `process.env`, overriding matching `ENV` defaults. With `docker compose --env-file .env up`, Compose uses the file for `${VAR}` substitution in `compose.yaml`, so variables still need to be forwarded under `environment:` (or loaded via service-level `env_file:`) to reach the container.
+- **`--env-file`**: With `docker run --env-file .env <image>`, Docker injects every key from the file directly into the container's `process.env`, overriding matching `ENV` defaults. With `docker compose --env-file .env up`, Compose uses the file for `${VAR}` substitution in `compose.yaml`, but exported shell variables take precedence during substitution. Variables still need to be forwarded under `environment:` (or loaded via service-level `env_file:`) to reach the container.
 - **Compose `environment:`**: Sets or overrides variables directly in the service container's `process.env`, either as literal values (`APP_NAME: env-saaf-compose`) or expanded from `--env-file` (`PORT: ${PORT:-}`). Entries here take precedence over both image `ENV` and service `env_file:`.
