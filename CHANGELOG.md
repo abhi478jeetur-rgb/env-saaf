@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: `print` preserves scalar text like `hello\t#tag` when the output is read back as dotenv text (fixes #592).
 - Fixed: `print` quotes scalar text values that start with a literal apostrophe so re-parsing preserves the apostrophe and the following assignments.
 - Fixed: `print` preserves array items with a tab before a hash when the output is parsed back as dotenv text.
 

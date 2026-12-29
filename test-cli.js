@@ -675,19 +675,20 @@ try {
   }
 
   // --- print quotes values that need quoting so text output round-trips (#559)
-  // A newline, leading/trailing spaces, a double quote or ' #' in a value
+  // A newline, leading/trailing spaces, a double quote or whitespace before '#'
   // used to be printed bare, so the output could not be parsed back (the
   // newline case threw `line 2: expected KEY=VALUE`; the rest silently
   // changed the value). print now double-quotes those values; plain values
   // are unchanged, and JSON values keep their JSON syntax.
   {
     const dir = mkProject({
-      '.env': 'MULTI="line1\nline2"\nPADDED="  spaced  "\nQUOTED=\'say "hi"\'\nHASHED="has #hash"\nPLAIN=plain\n',
+      '.env': 'MULTI="line1\nline2"\nPADDED="  spaced  "\nQUOTED=\'say "hi"\'\nHASHED="has #hash"\nLABEL="hello\t#tag"\nPLAIN=plain\n',
       'env.schema.js': `module.exports = {
         MULTI: { type: 'string' },
         PADDED: { type: 'string', trim: false },
         QUOTED: { type: 'string' },
         HASHED: { type: 'string' },
+        LABEL: { type: 'string' },
         PLAIN: { type: 'string' },
       };\n`,
     });
@@ -697,6 +698,7 @@ try {
     assert.match(textOut.stdout, /^PADDED="  spaced  "$/m);
     assert.match(textOut.stdout, /^QUOTED="say \\"hi\\""$/m);
     assert.match(textOut.stdout, /^HASHED="has #hash"$/m);
+    assert.match(textOut.stdout, /^LABEL="hello\t#tag"$/m);
     assert.match(textOut.stdout, /^PLAIN=plain$/m);
     const schema = require(path.join(dir, 'env.schema.js'));
     const expected = validateEnv(schema, parseEnvFile(fs.readFileSync(path.join(dir, '.env'), 'utf8')));
