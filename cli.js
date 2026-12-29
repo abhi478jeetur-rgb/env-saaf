@@ -1068,13 +1068,13 @@ function formatPrintValue(value) {
 
 // Issue #559: quote a printed value when it needs quoting to survive
 // parseEnvFile — a newline, leading/trailing whitespace, a double quote, a
-// leading '#' or ' #' would otherwise change or break the value on the way
+// leading '#' or whitespace before '#' can change the value on the way
 // back in (the newline case threw `line 2: expected KEY=VALUE`; the rest
 // silently changed the value). Backslashes and quotes are escaped and
 // newlines become \n, so the output stays one line per key. JSON values keep
 // their JSON syntax — it already round-trips — and are never quoted.
 function quotePrintValue(shown) {
-  if (!/[\n\r"]|^['#\s]|\s$| #/.test(shown)) return shown;
+  if (!/[\n\r"]|^['#\s]|\s$|\s#/.test(shown)) return shown;
   return '"' + shown.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
     .replace(/\n/g, '\\n').replace(/\r/g, '\\r') + '"';
 }
