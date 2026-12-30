@@ -1074,9 +1074,13 @@ function formatPrintValue(value) {
 // newlines become \n, so the output stays one line per key. JSON values keep
 // their JSON syntax — it already round-trips — and are never quoted.
 function quotePrintValue(shown) {
-  if (!/[\n\r"]|^['#\s]|\s$| #/.test(shown)) return shown;
+  // Issue #594: a literal ${...} reference must not re-expand on read-back.
+  // Double quotes alone do not stop expansion, so the reference itself is
+  // escaped as \${, which parseEnvFile keeps literal.
+  if (!/[\n\r"]|^['#\s]|\s$| #|\$\{/.test(shown)) return shown;
   return '"' + shown.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
-    .replace(/\n/g, '\\n').replace(/\r/g, '\\r') + '"';
+    .replace(/\n/g, '\\n').replace(/\r/g, '\\r')
+    .replace(/\$\{/g, '\\${') + '"';
 }
 
 // Issue #468: quote one array item for print text output when it would not
@@ -1086,9 +1090,10 @@ function quotePrintValue(shown) {
 // quote and the same \n / \r escapes quotePrintValue uses, so the printed
 // line round-trips through parseEnvFile + validateEnv.
 function quoteArrayItem(shown, separator) {
-  if (!shown.includes(separator) && !/[\n\r"]|^#|\s#|^\s|\s$/.test(shown)) return shown;
+  if (!shown.includes(separator) && !/[\n\r"]|^#|\s#|^\s|\s$|\$\{/.test(shown)) return shown;
   return '"' + shown.replace(/\\/g, '\\\\').replace(/"/g, '""')
-    .replace(/\n/g, '\\n').replace(/\r/g, '\\r') + '"';
+    .replace(/\n/g, '\\n').replace(/\r/g, '\\r')
+    .replace(/\$\{/g, '\\${') + '"';
 }
 
 function printEffective(schema, values, prefix = '', lines = []) {

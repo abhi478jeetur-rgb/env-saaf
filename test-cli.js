@@ -723,6 +723,23 @@ try {
     });
   }
 
+  // --- print keeps a literal ${...} reference literal on read-back (#594)
+  {
+    const dir = mkProject({
+      '.env': "LABEL='literal ${REGION:-fallback}'\nITEMS='x ${REGION:-fallback},y'\n",
+      'env.schema.js': `module.exports = {
+        LABEL: { type: 'string' },
+        ITEMS: { type: 'array' },
+      };\n`,
+    });
+    const textOut = run(['print', dir, '--schema', 'env.schema.js'], dir);
+    assert.strictEqual(textOut.status, 0, textOut.stderr);
+    assert.ok(textOut.stdout.includes('LABEL="literal \\${REGION:-fallback}"'));
+    const schema = require(path.join(dir, 'env.schema.js'));
+    const expected = validateEnv(schema, parseEnvFile(fs.readFileSync(path.join(dir, '.env'), 'utf8')));
+    assert.deepStrictEqual(validateEnv(schema, parseEnvFile(textOut.stdout)), expected);
+  }
+
   // --- print quotes array items that contain the separator, so text output round-trips (#468)
   {
     const dir = mkProject({
